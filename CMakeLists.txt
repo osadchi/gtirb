@@ -422,10 +422,30 @@ endif()
 # ---------------------------------------------------------------------------
 # protobuf
 # ---------------------------------------------------------------------------
+# Modern protobuf releases use a calendar-style major version (for example,
+# 29.x), which CMake's config-version check does not consider compatible with
+# a request for 3.x. Prefer a package config without constraining the major;
+# fall back to the legacy FindProtobuf module when no config is available.
 if(CL_API)
-  find_package(Protobuf 3.7.0 REQUIRED)
+  set(GTIRB_MINIMUM_PROTOBUF_VERSION 3.7.0)
 else()
-  find_package(Protobuf 3.0.0 REQUIRED)
+  set(GTIRB_MINIMUM_PROTOBUF_VERSION 3.0.0)
+endif()
+find_package(Protobuf CONFIG QUIET)
+if(NOT Protobuf_FOUND)
+  find_package(Protobuf ${GTIRB_MINIMUM_PROTOBUF_VERSION} REQUIRED)
+elseif(Protobuf_VERSION VERSION_LESS GTIRB_MINIMUM_PROTOBUF_VERSION)
+  message(
+    FATAL_ERROR
+      "Protobuf ${Protobuf_VERSION} is too old; version "
+      "${GTIRB_MINIMUM_PROTOBUF_VERSION} or newer is required."
+  )
+endif()
+
+if(TARGET protobuf::libprotobuf)
+  set(GTIRB_PROTOBUF_LIBRARIES protobuf::libprotobuf)
+else()
+  set(GTIRB_PROTOBUF_LIBRARIES ${Protobuf_LIBRARIES})
 endif()
 if(NOT Protobuf_PROTOC_EXECUTABLE)
   # find_package only fails if the protobuf libraries or headers cannot be
