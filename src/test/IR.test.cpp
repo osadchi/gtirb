@@ -270,6 +270,39 @@ TEST(Unit_IR, protobufRoundTrip) {
   EXPECT_EQ(*Result->getAuxData<TestInt32>(), 42);
 }
 
+TEST(Unit_IR, loadWithoutCFGEdges) {
+  std::ostringstream Serialized;
+  {
+    Context SaveContext;
+    auto* Original = IR::Create(SaveContext);
+    auto* M = Original->addModule(SaveContext, "test");
+    auto* S = M->addSection(SaveContext, ".text");
+    auto* BI = S->addByteInterval(SaveContext, Addr{0x1000}, 2);
+    auto* B1 = BI->addBlock<CodeBlock>(SaveContext, 0, 1);
+    auto* B2 = BI->addBlock<CodeBlock>(SaveContext, 1, 1);
+    ASSERT_TRUE(addEdge(B1, B2, Original->getCFG()));
+    Original->save(Serialized);
+  }
+
+  const std::string Bytes = Serialized.str();
+  {
+    Context LoadContext;
+    std::istringstream Input(Bytes);
+    auto Result = IR::load(LoadContext, Input);
+    ASSERT_TRUE(Result);
+    EXPECT_EQ(num_edges((*Result)->getCFG()), 1);
+    EXPECT_EQ(num_vertices((*Result)->getCFG()), 2);
+  }
+  {
+    Context LoadContext;
+    std::istringstream Input(Bytes);
+    auto Result = IR::load(LoadContext, Input, IRLoadOptions{false});
+    ASSERT_TRUE(Result);
+    EXPECT_EQ(num_edges((*Result)->getCFG()), 0);
+    EXPECT_EQ(num_vertices((*Result)->getCFG()), 2);
+  }
+}
+
 TEST(Unit_IR, jsonRoundTrip) {
   UUID MainID;
   std::ostringstream Out;

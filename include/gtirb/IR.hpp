@@ -39,6 +39,17 @@ namespace gtirb {
 namespace proto {
 class IR;
 }
+
+/// \brief Controls optional, potentially expensive parts of binary IR loading.
+///
+/// The default preserves the historical behavior. Read-only clients that do
+/// not inspect control-flow edges may disable them to avoid materializing the
+/// serialized CFG in the in-memory graph. Saving an IR loaded without CFG
+/// edges will not reproduce the omitted edges.
+struct IRLoadOptions {
+  bool LoadCFGEdges = true;
+};
+
 /// \class IR
 ///
 /// \brief A complete internal representation consisting of Modules
@@ -289,6 +300,16 @@ public:
   ///
   /// \return The deserialized IR object or an error.
   static ErrorOr<IR*> load(Context& C, std::istream& In);
+
+  /// \brief Deserialize binary format with selective loading options.
+  ///
+  /// \param C        The Context in which this IR will be loaded.
+  /// \param In       The input stream.
+  /// \param Options  Optional portions of the IR to materialize.
+  ///
+  /// \return The deserialized IR object or an error.
+  static ErrorOr<IR*> load(Context& C, std::istream& In,
+                           const IRLoadOptions& Options);
 
   /// \brief Deserialize JSON format from an input stream.
   ///

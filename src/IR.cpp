@@ -205,6 +205,11 @@ void IR::save(std::ostream& Out) const {
 }
 
 ErrorOr<IR*> IR::load(Context& C, std::istream& In) {
+  return IR::load(C, In, IRLoadOptions{});
+}
+
+ErrorOr<IR*> IR::load(Context& C, std::istream& In,
+                      const IRLoadOptions& Options) {
   constexpr size_t magic_len =
       std::string::traits_type::length(GTIRB_MAGIC_CHARS);
   std::array<char, magic_len> magic;
@@ -238,6 +243,13 @@ ErrorOr<IR*> IR::load(Context& C, std::istream& In) {
   if (!Message.ParseFromCodedStream(&CodedStream)) {
     return {load_error::CorruptFile, "Protobuf unable to be parsed"};
   }
+
+  // Read-only structural tools do not need CFG edges. Release their protobuf
+  // representation before building the node graph, avoiding millions of
+  // boost::adjacency_list edge allocations. Module ownership still adds the
+  // normal code-block and proxy-block vertices.
+  if (!Options.LoadCFGEdges)
+    Message.clear_cfg();
 
   return IR::fromProtobuf(C, Message);
 }
